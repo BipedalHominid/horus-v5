@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horus Remote</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+:root {
+  --bg:      #000;
+  --bg2:     #0a0a0a;
+  --bg3:     #111;
+  --bg4:     #181818;
+  --bg5:     #222;
+  --accent:  #00ff88;
+  --accent2: #00cc6a;
+  --text:    #ddd;
+  --text2:   #aaa;
+  --text3:   #555;
+  --danger:  #ff4455;
+  --sidebar-w: 272px;
+  --topbar-h:  52px;
+  --border:  #1e1e1e;
+  --glow:    0 0 8px rgba(0,255,136,.35);
+  --glow2:   0 0 20px rgba(0,255,136,.15);
+  --r:  7px;
+  --rs: 4px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Courier New',Consolas,monospace;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button{cursor:pointer;border:none;background:none;color:inherit;font-family:inherit;font-size:inherit}
+input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ── LAYOUT ── */
+#app{display:flex;flex-direction:column;height:100vh}
+#body{display:flex;flex:1;overflow:hidden}
+
+/* ── TOPBAR ── */
+#topbar{display:flex;align-items:center;gap:8px;height:var(--topbar-h);padding:0 14px;background:var(--bg3);border-bottom:1px solid var(--border);flex-shrink:0;z-index:100}
+#hamburger{font-size:20px;padding:6px 8px;color:var(--accent);border-radius:var(--rs);transition:background .15s}
+#hamburger:hover{background:var(--bg4)}
+.logo{font-size:15px;font-weight:bold;color:var(--accent);text-shadow:var(--glow);letter-spacing:2px;white-space:nowrap;margin-right:auto;user-select:none}
+.topbar-right{display:flex;align-items:center;gap:8px}
+#activeModelBadge{background:var(--bg4);border:1px solid var(--accent);color:var(--accent);font-size:11px;padding:2px 10px;border-radius:20px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--glow);flex-shrink:0}
+select{background:var(--bg4);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:var(--rs);cursor:pointer;max-width:160px;outline:none;transition:border-color .15s}
+select:focus{border-color:var(--accent)}
+
+/* ── SIDEBAR OVERLAY ── */
+#sidebarOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:199}
+#sidebarOverlay.show{display:block}
+
+/* ── SIDEBAR ── */
+#sidebar{width:var(--sidebar-w);background:var(--bg3);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:transform .24s ease,width .24s ease,min-width .24s ease}
+#sidebar.collapsed{width:0;min-width:0}
+.sidebar-header{padding:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+#newChatBtn{background:var(--accent);color:#000;padding:8px 12px;border-radius:var(--rs);font-weight:bold;text-align:center;width:100%;letter-spacing:1px;font-size:13px;transition:box-shadow .2s}
+#newChatBtn:hover{box-shadow:var(--glow)}
+#searchInput{background:var(--bg5);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--rs);width:100%;outline:none;transition:border-color .15s}
+#searchInput:focus{border-color:var(--accent)}
+#searchInput::placeholder{color:var(--text3)}
+#convList{list-style:none;overflow-y:auto;flex:1;padding:4px 0}
+#convList::-webkit-scrollbar{width:3px}
+#convList::-webkit-scrollbar-thumb{background:var(--bg5)}
+.conv-item{display:flex;align-items:center;padding:2px 6px 2px 8px;border-radius:var(--rs);margin:1px 4px;cursor:pointer;transition:background .12s}
+.conv-item:hover,.conv-item.active{background:var(--bg4)}
+.conv-item.active .conv-title{color:var(--accent)}
+.conv-main{flex:1;min-width:0;padding:6px 2px;outline:none}
+.conv-main:focus-visible{outline:1px solid var(--accent);border-radius:2px}
+.conv-title{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.conv-meta{display:flex;gap:6px;font-size:10px;color:var(--text3);margin-top:1px}
+.conv-menu-btn{padding:3px 7px;font-size:17px;color:var(--text3);opacity:0;transition:opacity .12s;flex-shrink:0;border-radius:var(--rs)}
+.conv-menu-btn:hover{color:var(--accent);background:var(--bg5)}
+.conv-item:hover .conv-menu-btn{opacity:1}
+.conv-empty{padding:18px 12px;color:var(--text3);text-align:center;font-size:13px}
+
+/* ── MAIN ── */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg2)}
+
+/* ── CHAT AREA ── */
+#chatArea{flex:1;overflow-y:auto;padding:20px 18px;display:flex;flex-direction:column;gap:16px;position:relative;isolation:isolate}
+#chatArea::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(75vw,720px);height:min(75vw,720px);background:url('Eye.png') center/contain no-repeat;animation:eyeFade 16s ease-in-out infinite;pointer-events:none;z-index:-1}
+#chatArea::-webkit-scrollbar{width:3px}
+#chatArea::-webkit-scrollbar-thumb{background:var(--bg5)}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:14px;color:var(--text3);pointer-events:none}
+.empty-icon{font-size:52px;color:var(--accent);text-shadow:var(--glow2);animation:pulse 3s ease-in-out infinite}
+.empty-state p{font-size:15px;letter-spacing:1px}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1;text-shadow:0 0 28px rgba(0,255,136,.7)}}
+
+/* ── MESSAGES ── */
+.msg{display:flex;gap:10px;max-width:100%}
+.msg-user{justify-content:flex-end}
+.msg-user .msg-bubble{background:var(--bg4);border:1px solid var(--border);border-radius:var(--r) var(--r) 2px var(--r);padding:10px 14px;max-width:78%;white-space:pre-wrap;word-break:break-word}
+.msg-assistant{align-items:flex-start}
+.msg-avatar{color:var(--accent);font-size:18px;padding-top:3px;text-shadow:var(--glow);flex-shrink:0;line-height:1}
+.msg-content{flex:1;min-width:0;background:var(--bg4);border:1px solid var(--border);border-radius:2px var(--r) var(--r) var(--r);padding:10px 14px;max-width:calc(100% - 30px)}
+.msg-body{word-break:break-word;overflow-x:auto}
+
+/* markdown styles */
+.msg-body h1,.msg-body h2,.msg-body h3,.msg-body h4,.msg-body h5,.msg-body h6{color:var(--accent);margin:12px 0 6px;line-height:1.3}
+.msg-body p{margin:6px 0}
+.msg-body p:first-child{margin-top:0}
+.msg-body p:last-child{margin-bottom:0}
+.msg-body ul,.msg-body ol{margin:6px 0;padding-left:22px}
+.msg-body li{margin:3px 0}
+.msg-body blockquote{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0;color:var(--text2)}
+.msg-body code{background:var(--bg5);color:var(--accent);padding:1px 5px;border-radius:3px;font-size:13px}
+.msg-body pre{background:#080810;border:1px solid var(--border);border-radius:var(--rs);padding:12px;overflow-x:auto;margin:8px 0}
+.msg-body pre code{background:none;color:inherit;padding:0;font-size:13px}
+.msg-body table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13px}
+.msg-body th,.msg-body td{border:1px solid var(--border);padding:5px 10px;text-align:left}
+.msg-body th{background:var(--bg5);color:var(--accent)}
+.msg-body hr{border:none;border-top:1px solid var(--border);margin:10px 0}
+.msg-body a{color:var(--accent)}
+.cursor-blink{color:var(--accent);animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* tools */
+.tools-used{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text3);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tools-label{color:var(--text2);margin-right:2px;white-space:nowrap}
+.tool-tag{display:inline-block;background:var(--bg5);border:1px solid var(--border);color:var(--accent);padding:1px 7px;border-radius:3px;font-size:11px}
+
+/* media */
+.media-wrap{margin-top:10px}
+.media-wrap img{max-width:100%;max-height:420px;border-radius:var(--rs);border:1px solid var(--border);display:block}
+.media-wrap video{max-width:100%;border-radius:var(--rs);border:1px solid var(--border);display:block}
+.media-caption{font-size:12px;color:var(--text3);margin-top:5px}
+
+/* error */
+.msg-error{color:var(--danger);background:rgba(255,68,85,.08);border:1px solid rgba(255,68,85,.25);padding:8px 12px;border-radius:var(--rs);font-size:13px;margin-top:8px}
+.sys-note{font-size:11px;color:var(--text3);margin-top:6px;font-style:italic}
+
+/* ── UPLOAD PANEL ── */
+#uploadPanel{display:none;background:var(--bg3);border-top:1px solid var(--border);padding:10px 16px}
+#uploadPanel.open{display:block}
+.upload-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#fileInput{flex:1;min-width:0;background:var(--bg5);border:1px solid var(--border);padding:5px 8px;border-radius:var(--rs);color:var(--text)}
+#uploadStatus{font-size:12px;color:var(--text2);min-height:18px;margin-bottom:4px}
+#uploadsList{list-style:none;max-height:72px;overflow-y:auto;font-size:12px}
+#uploadsList li{padding:2px 0;border-bottom:1px solid var(--border)}
+#uploadsList a{color:var(--accent)}
+#uploadsList li{display:flex;align-items:center;gap:6px}
+#uploadsList .file-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.analyze-btn{font-size:11px;padding:1px 7px;background:var(--bg5);border:1px solid var(--border);border-radius:var(--rs);color:var(--accent);cursor:pointer;flex-shrink:0;white-space:nowrap}
+.analyze-btn:hover{border-color:var(--accent);box-shadow:var(--glow)}
+#attachmentBadge{display:none;align-items:center;gap:6px;font-size:12px;color:var(--accent);background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.3);border-radius:var(--rs);padding:3px 10px;margin-bottom:6px}
+#attachmentBadge.visible{display:flex}
+#attachmentBadge .att-clear{font-size:13px;color:var(--text2);cursor:pointer;margin-left:4px}
+#attachmentBadge .att-clear:hover{color:var(--danger)}
+
+/* ── COMPOSER ── */
+#composer{background:var(--bg3);border-top:1px solid var(--border);padding:12px 16px;flex-shrink:0}
+.composer-inner{display:flex;gap:8px;align-items:flex-end}
+#msgInput{flex:1;background:var(--bg5);border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:var(--r);resize:none;min-height:44px;max-height:200px;overflow-y:auto;line-height:1.5;transition:border-color .2s,box-shadow .2s;outline:none}
+#msgInput:focus{border-color:var(--accent);box-shadow:var(--glow)}
+#msgInput::placeholder{color:var(--text3)}
+.composer-btns{display:flex;gap:6px;align-items:flex-end;flex-shrink:0}
+
+/* buttons */
+.btn{padding:9px 14px;border-radius:var(--rs);font-size:13px;font-weight:bold;letter-spacing:.4px;transition:all .14s;line-height:1}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{box-shadow:var(--glow)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.btn-secondary{background:var(--bg4);border:1px solid var(--border);color:var(--text2)}
+.btn-secondary:hover{border-color:var(--accent);color:var(--text)}
+.btn-stop{background:rgba(255,68,85,.12);border:1px solid var(--danger);color:var(--danger);padding:9px 12px}
+.btn-stop:disabled{opacity:.28;cursor:not-allowed}
+.btn-icon{padding:9px 11px;background:var(--bg4);border:1px solid var(--border);color:var(--text2);font-size:15px;border-radius:var(--rs);transition:border-color .14s}
+.btn-icon:hover{border-color:var(--accent);color:var(--text)}
+
+/* ── CONTEXT MENU ── */
+#contextMenu{display:none;position:fixed;background:var(--bg4);border:1px solid var(--border);border-radius:var(--rs);z-index:1000;min-width:148px;box-shadow:0 6px 20px rgba(0,0,0,.6);overflow:hidden}
+#contextMenu button{display:block;width:100%;text-align:left;padding:9px 15px;font-size:13px;color:var(--text);transition:background .1s}
+#contextMenu button:hover{background:var(--bg5);color:var(--accent)}
+#contextMenu button[data-action="delete"]{color:var(--danger)}
+#contextMenu button[data-action="delete"]:hover{background:rgba(255,68,85,.1)}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--bg4);border:1px solid var(--accent);color:var(--accent);padding:7px 20px;border-radius:20px;font-size:13px;opacity:0;transition:all .28s;pointer-events:none;z-index:2000;box-shadow:var(--glow);white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── MOBILE ── */
+@media(max-width:768px){
+  .logo{font-size:13px;letter-spacing:1px}
+  #sidebar{position:fixed;left:0;top:var(--topbar-h);bottom:0;z-index:200;transform:translateX(-100%)}
+  #sidebar.open{transform:translateX(0);box-shadow:6px 0 24px rgba(0,0,0,.6)}
+  #activeModelBadge{display:none}
+  select{max-width:110px;font-size:14px}
+  #chatArea{padding:12px 10px}
+  /* 16px prevents iOS auto-zoom on focus */
+  #msgInput{font-size:16px;padding:12px 14px;min-height:72px;width:100%}
+  .msg-user .msg-bubble{max-width:92%;font-size:15px}
+  .msg-content{max-width:calc(100% - 28px);font-size:15px}
+  .msg-body{font-size:15px}
+  .msg-body pre,.msg-body code{font-size:13px}
+  .composer-inner{flex-direction:column;align-items:stretch}
+  .composer-btns{order:-1;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;gap:6px}
+  .btn{padding:8px 12px;font-size:13px;white-space:nowrap}
+  #composer{padding:10px 12px}
+}
+@media(max-width:440px){
+  select{display:none}
+  #activeModelBadge{display:block;font-size:11px;max-width:130px;cursor:pointer;user-select:none}
+  #activeModelBadge:active{opacity:.7}
+  .topbar-right{gap:4px}
+  #msgInput{font-size:16px;min-height:72px;padding:12px 14px;width:100%}
+  .msg-user .msg-bubble{font-size:15px}
+  .msg-content{font-size:15px}
+}
+
+/* ── MOBILE MODEL PICKER ── */
+#modelPickerBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300}
+#modelPickerBackdrop.show{display:block}
+#modelPickerSheet{position:fixed;bottom:0;left:0;right:0;background:var(--bg3);border-top:1px solid var(--border);border-radius:12px 12px 0 0;padding:16px 12px 32px;z-index:301;transform:translateY(100%);transition:transform .22s ease}
+#modelPickerBackdrop.show #modelPickerSheet{transform:translateY(0)}
+#modelPickerSheet h3{color:var(--accent);font-size:12px;letter-spacing:2px;margin-bottom:12px;text-align:center}
+.model-pick-btn{display:block;width:100%;padding:14px 16px;margin-bottom:8px;background:var(--bg4);border:1px solid var(--border);border-radius:var(--r);color:var(--text);text-align:left;font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.model-pick-btn:active{background:var(--bg5)}
+.model-pick-btn.active-model{border-color:var(--accent);color:var(--accent)}
+
+/* scrollbars */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg5);border-radius:2px}
+.hljs{background:#080810 !important}
+
+
+/* ── THINKING PANEL ── */
+.thinking-panel{
+  margin-bottom:8px;
+  padding:8px 10px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:var(--rs);
+  font-size:12px;
+  color:var(--text3);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.think-status{
+  color:var(--accent);
+  font-size:11px;
+  letter-spacing:1px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.think-spinner{
+  display:inline-block;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.think-row{
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  padding:3px 0;
+  border-top:1px solid var(--border);
+  margin-top:2px;
+}
+.think-icon{flex-shrink:0;width:14px}
+.think-name{color:var(--text2)}
+.think-args{color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;flex:1;min-width:0}
+.think-check{color:var(--accent);flex-shrink:0;margin-left:auto}
+
+/* ── TOOL EXECUTION (live timer + streaming output) ── */
+/* Timer appended to think-row while tool runs */
+.think-timer{font-variant-numeric:tabular-nums;color:var(--accent);font-size:11px;flex-shrink:0;min-width:38px;text-align:right;margin-left:auto}
+/* Exit badge replaces timer on completion */
+.think-exitok{color:var(--accent);flex-shrink:0;font-size:11px;margin-left:auto}
+.think-exitfail{color:var(--danger);flex-shrink:0;font-size:11px;margin-left:auto}
+/* Streaming output block inserted after its think-row */
+.think-output{
+  display:none;
+  margin:2px 0 4px 20px;
+  max-height:200px;
+  overflow-y:auto;
+  padding:5px 8px;
+  background:#080810;
+  border:1px solid var(--border);
+  border-radius:var(--rs);
+  font-size:11px;
+  color:var(--text2);
+  white-space:pre-wrap;
+  word-break:break-all;
+  font-family:'Courier New',Consolas,monospace;
+}
+.think-output.has-content{display:block}
+.think-output::-webkit-scrollbar{width:2px;height:2px}
+.think-output::-webkit-scrollbar-thumb{background:var(--bg5)}
+
+/* ================================
+   HORUS EYE UNDERLAY
+   ================================ */
+
+#eye-underlay{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+#eye-underlay::before{
+  content:"";
+  width:420px;
+  height:420px;
+  background:url("/Public/Eye.png") center/contain no-repeat;
+
+  /* Base look (shadowy + dull) */
+  filter:
+    grayscale(35%)
+    brightness(0.55)
+    drop-shadow(0 0 10px rgba(0,255,255,0.35))
+    drop-shadow(0 0 28px rgba(0,255,255,0.22))
+    drop-shadow(0 0 60px rgba(0,255,255,0.12));
+
+  /* Animations */
+  animation:
+    eyeFade 8s ease-in-out infinite,
+    eyePulse 8s ease-in-out infinite;
+
+  opacity:0;               /* let eyeFade own opacity */
+  transform:scale(0.95);   /* let eyePulse own scale */
+}
+
+@keyframes eyeFade{
+  0%   { opacity:0; }
+  50%  { opacity:0.18; }   /* “fully in” opacity */
+  100% { opacity:0; }
+}
+
+@keyframes eyePulse{
+  0%{
+    transform:scale(0.95);
+    filter:
+      grayscale(35%)
+      brightness(0.85)
+      drop-shadow(0 0 10px rgba(0,255,255,0.35))
+      drop-shadow(0 0 28px rgba(0,255,255,0.22))
+      drop-shadow(0 0 60px rgba(0,255,255,0.12));
+  }
+  50%{
+    transform:scale(1.08);
+    filter:
+      grayscale(35%)
+      brightness(0.62)
+      drop-shadow(0 0 14px rgba(0,255,255,0.55))
+      drop-shadow(0 0 42px rgba(0,255,255,0.35))
+      drop-shadow(0 0 90px rgba(0,255,255,0.18));
+  }
+  100%{
+    transform:scale(0.95);
+    filter:
+      grayscale(35%)
+      brightness(0.55)
+      drop-shadow(0 0 10px rgba(0,255,255,0.35))
+      drop-shadow(0 0 28px rgba(0,255,255,0.22))
+      drop-shadow(0 0 60px rgba(0,255,255,0.12));
+  }
+}
+
+/* ── PTY TERMINAL PANEL (additive) ──────────────────────────────────────── */
+#termPanel{display:none;flex-direction:column;flex-shrink:0;background:var(--bg3);border-top:2px solid var(--accent);max-height:40vh;min-height:180px;overflow:hidden}
+#termHeader{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:var(--bg3);border-bottom:1px solid var(--border);font-size:12px;color:var(--accent);letter-spacing:1px;user-select:none;flex-shrink:0}
+#termControls{display:flex;gap:5px}
+#termOutput{flex:1;overflow-y:auto;padding:8px 12px;font-family:'Courier New',Consolas,monospace;font-size:12px;color:#c8f0d0;background:#030508;white-space:pre-wrap;word-break:break-all;line-height:1.45}
+#termOutput::-webkit-scrollbar{width:3px}
+#termOutput::-webkit-scrollbar-thumb{background:var(--bg5)}
+#termInputRow{display:flex;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--border);background:var(--bg3);flex-shrink:0}
+.term-prompt{color:var(--accent);font-size:14px;flex-shrink:0}
+#termInput{flex:1;background:#030508;border:1px solid var(--border);color:#c8f0d0;padding:5px 8px;border-radius:var(--rs);outline:none;font-family:'Courier New',Consolas,monospace;font-size:12px}
+#termInput:focus{border-color:var(--accent)}
+#termInput::placeholder{color:var(--text3)}
+.term-status-dot{font-size:10px;margin-right:4px;transition:color .3s}
+/* ── END PTY TERMINAL PANEL CSS ─────────────────────────────────────────── */
+
+/* ── SYSTEM STATUS PILL ── */
+.sys-status{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid rgba(0,255,136,.25);
+  background:rgba(0,0,0,.22);
+  color:rgba(210,255,235,.92);
+  font-size:11.5px;
+  line-height:1;
+  white-space:nowrap;
+  box-shadow:0 0 10px rgba(0,255,136,.12);
+}
+.sys-sep{opacity:.35}
+
+@media(max-width:768px){
+  .sys-status{font-size:11px;padding:5px 8px;gap:6px}
+}
+@media(max-width:440px){
+  .sys-status{display:none} /* optional */
+}
+</style>
+</head>
+<body>
+<div id="eye-underlay"></div>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <header id="topbar" role="banner">
+    <button id="hamburger" aria-label="Toggle sidebar" aria-expanded="false">☰</button>
+    <span class="logo" aria-label="Horus Remote">⬡ HORUS REMOTE</span>
+    <div class="topbar-right">
+     <div id="sysStatus" class="sys-status" aria-label="System status" title="GPU / VRAM / Uptime">
+  <span id="sysGpu">GPU: --%</span>
+  <span class="sys-sep">•</span>
+  <span id="sysVram">VRAM: -- / -- GB</span>
+  <span class="sys-sep">•</span>
+  <span id="sysUptime">Uptime: --</span>
+</div>
+      <label for="modelSelect" class="sr-only">Model</label>
+      <select id="modelSelect" aria-label="Select model">
+        <option value="">Loading…</option>
+      </select>
+      <button id="termToggle" class="btn-icon" title="Toggle PTY Terminal" aria-label="Toggle terminal" style="font-size:12px;padding:6px 9px;letter-spacing:.5px">⬛ Term</button>
+      <span id="activeModelBadge" aria-live="polite" title="Active model">—</span>
+    </div>
+  </header>
+
+  <div id="body">
+
+    <!-- OVERLAY -->
+    <div id="sidebarOverlay" aria-hidden="true"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" role="complementary" aria-label="Conversations">
+      <div class="sidebar-header">
+        <button id="newChatBtn" aria-label="Start new chat">+ NEW CHAT</button>
+        <input type="search" id="searchInput" placeholder="Search conversations…" aria-label="Search conversations">
+      </div>
+      <ul id="convList" role="list" aria-label="Conversation list"></ul>
+    </aside>
+
+    <!-- MAIN -->
+    <main id="main" role="main">
+
+      <!-- CHAT -->
+      <div id="chatArea" aria-live="polite" aria-label="Chat messages" role="log"></div>
+
+      <!-- PTY TERMINAL PANEL (additive — hidden by default, toggled via Term button) -->
+      <section id="termPanel" aria-label="PTY Terminal">
+        <div id="termHeader">
+          <span><span class="term-status-dot" title="stream status">●</span>⬡ PTY — default</span>
+          <div id="termControls">
+            <button id="termCtrlC"    class="btn btn-secondary" style="font-size:11px;padding:3px 8px" title="Send Ctrl+C (^C)">^C</button>
+            <button id="termClearBtn" class="btn btn-secondary" style="font-size:11px;padding:3px 8px" title="Clear display">Clear</button>
+            <button id="termCloseBtn" class="btn btn-secondary" style="font-size:11px;padding:3px 8px" title="Close terminal">✕</button>
+          </div>
+        </div>
+        <div id="termOutput" role="log" aria-label="Terminal output" aria-live="off"></div>
+        <div id="termInputRow">
+          <span class="term-prompt">❯</span>
+          <input id="termInput" type="text" placeholder="command + Enter  ·  ↑↓ history  ·  Tab complete" autocomplete="off" spellcheck="false" aria-label="Terminal input">
+          <button id="termSendBtn" class="btn btn-primary" style="font-size:12px;padding:6px 12px">Send</button>
+        </div>
+      </section>
+      <!-- END PTY TERMINAL PANEL -->
+
+      <!-- UPLOAD PANEL -->
+      <section id="uploadPanel" aria-label="File uploads">
+        <div class="upload-row">
+          <input type="file" id="fileInput" aria-label="Choose file">
+          <button id="uploadBtn" class="btn btn-secondary">Upload</button>
+        </div>
+        <div id="uploadStatus" aria-live="polite"></div>
+        <ul id="uploadsList" aria-label="Uploaded files"></ul>
+      </section>
+
+      <!-- COMPOSER -->
+      <section id="composer" aria-label="Message composer">
+        <div id="attachmentBadge" aria-live="polite">
+          📎 <span id="attachmentName"></span>
+          <span class="att-clear" title="Remove attachment" onclick="clearAttachment()">✕</span>
+        </div>
+        <div class="composer-inner">
+          <textarea
+            id="msgInput"
+            rows="1"
+            placeholder="Message Horus… (Enter to send · Shift+Enter for newline)"
+            aria-label="Message input"
+          ></textarea>
+          <div class="composer-btns">
+            <button id="uploadToggle" class="btn-icon" title="Attachments" aria-label="Toggle upload panel">📎</button>
+            <button id="clearBtn"  class="btn btn-secondary" aria-label="Clear chat">Clear</button>
+            <button id="saveBtn"   class="btn btn-secondary" aria-label="Save conversation">Save</button>
+            <button id="stopBtn"   class="btn btn-stop" disabled aria-label="Stop generation">Stop</button>
+            <button id="sendBtn"   class="btn btn-primary" aria-label="Send message">Send</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="contextMenu" role="menu" aria-label="Conversation options">
+  <button data-action="rename" role="menuitem">Rename</button>
+  <button data-action="export" role="menuitem">Export</button>
+  <button data-action="delete" role="menuitem">Delete</button>
+</div>
+
+<!-- TOAST -->
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Mobile model picker -->
+<div id="modelPickerBackdrop" aria-modal="true" role="dialog" aria-label="Select model">
+  <div id="modelPickerSheet">
+    <h3>SELECT MODEL</h3>
+    <div id="modelPickerList"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $  = id => document.getElementById(id);
+const esc = s => String(s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+function genId() {
+  return (crypto.randomUUID?.() ||
+    'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random()*16|0;
+      return (c==='x'?r:(r&0x3|0x8)).toString(16);
+    }));
+}
+
+function scrollBottom() {
+  requestAnimationFrame(() => { const a=$('chatArea'); a.scrollTop=a.scrollHeight; });
+}
+
+function toast(msg) {
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2300);
+}
+
+function resizeTa() {
+  const ta=$('msgInput'); ta.style.height='auto';
+  ta.style.height=Math.min(ta.scrollHeight,200)+'px';
+}
+
+function fmtDate(s) {
+  if (!s) return '';
+  try { return new Date(s).toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
+  catch(_){ return ''; }
+}
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const S = {
+  convs:       [],     // [{id,title,updatedAt,messageCount}]
+  activeId:    null,   // current conversation id
+  msgs:        [],     // [{role,content}]
+  models:      [],     // [{name}]
+  activeModel: '',
+  streaming:   false,
+  abort:       null,
+  dirty:       false,
+  ctxId:       null,   // context-menu target conversation id
+  auth:       '',     // Basic auth header ("Basic base64(user:pass)")
+  pendingFile: null,  // { type, filename, base64?, content? } — attached from /uploads
+};
+
+// runId -> { row: HTMLElement, outputEl: HTMLElement, timerId: number }
+// Persists across rounds so tool_chunk / tool_end can find their elements.
+const toolRunMap = new Map();
+
+/* =====================================================================
+   LOCAL STORAGE
+   ===================================================================== */
+function saveLocal() {
+  try {
+    localStorage.setItem('h5_msgs',    JSON.stringify(S.msgs));
+    localStorage.setItem('h5_id',      S.activeId || '');
+    localStorage.setItem('h5_model',   S.activeModel);
+  
+    localStorage.setItem('h5_auth',    S.auth || '');
+  } catch(_){}
+}
+
+function loadLocal() {
+  try {
+    const m = localStorage.getItem('h5_msgs');
+    if (m) S.msgs = JSON.parse(m) || [];
+    S.activeId    = localStorage.getItem('h5_id')    || null;
+    S.activeModel = localStorage.getItem('h5_model') || '';
+  
+    S.auth        = localStorage.getItem('h5_auth')  || '';
+  } catch(_){}
+}
+
+/* =====================================================================
+   API FETCH
+   ===================================================================== */
+async function api(url, opts={}) {
+  // Always include Basic Auth if we have it (server uses HORUS_AUTH_*).
+  // NOTE: This stores credentials (base64) in localStorage if you enter them.
+  const doFetch = async () => {
+    const o = {...opts};
+    o.headers = {...(opts.headers||{})};
+    if (S.auth && !o.headers.Authorization) o.headers.Authorization = S.auth;
+    return await fetch(url, o);
+  };
+
+  try {
+    let res = await doFetch();
+
+    // If unauthorized, prompt once and retry.
+    if (res.status === 401) {
+      const u = prompt('Username for Horus:','ubu') || '';
+      if (!u.trim()) throw new Error('Authentication required');
+      const p = prompt(`Password for user '${u}':`) || '';
+      if (!p) throw new Error('Authentication required');
+      S.auth = 'Basic ' + btoa(u + ':' + p);
+      saveLocal();
+      res = await doFetch();
+    }
+
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try { const d=await res.json(); msg=d.error||d.message||msg; } catch(_){}
+      throw new Error(msg);
+    }
+    const ct = res.headers.get('Content-Type')||'';
+    if (ct.includes('application/json')) return await res.json();
+    return await res.text();
+  } catch(e) {
+    if (e.name!=='AbortError') console.warn('[Horus]', url, e.message);
+    return null;
+  }
+}
+
+/* =====================================================================
+   MODELS
+   ===================================================================== */
+async function fetchModels() {
+  const data = await api('/api/horus/models');
+  if (!data) return;
+  if (Array.isArray(data)) {
+    S.models = data.map(m => typeof m==='string' ? {name:m} : m);
+  } else {
+    S.models = (data.models||[]).map(m => typeof m==='string' ? {name:m} : m);
+    if (data.active) S.activeModel = data.active;
+  }
+  populateModelDrop();
+  updateBadge();
+}
+
+function populateModelDrop() {
+  const sel = $('modelSelect');
+  sel.innerHTML = '';
+  if (!S.models.length) {
+    sel.innerHTML = '<option value="">No models</option>';
+    return;
+  }
+  S.models.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.name; o.textContent = m.name;
+    if (m.name === S.activeModel) o.selected = true;
+    sel.appendChild(o);
+  });
+  if (!S.activeModel && S.models.length) {
+    S.activeModel = S.models[0].name;
+    sel.value = S.activeModel;
+  }
+}
+
+async function switchModel(name) {
+  S.activeModel = name;
+  updateBadge();
+  saveLocal();
+  await api('/api/horus/model', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({model: name}),
+  });
+  toast('Model: ' + name);
+}
+
+function updateBadge() {
+  $('activeModelBadge').textContent = S.activeModel || '—';
+}
+
+function openModelPicker() {
+  const list = $('modelPickerList');
+  list.innerHTML = '';
+  S.models.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'model-pick-btn' + (m.name === S.activeModel ? ' active-model' : '');
+    btn.textContent = m.name;
+    btn.addEventListener('click', () => { switchModel(m.name); closeModelPicker(); });
+    list.appendChild(btn);
+  });
+  $('modelPickerBackdrop').classList.add('show');
+}
+
+function closeModelPicker() {
+  $('modelPickerBackdrop').classList.remove('show');
+}
+
+function userSelectedModel() {
+  return 'auto';
+}
+
+/* =====================================================================
+   CONVERSATIONS
+   ===================================================================== */
+async function fetchConvs() {
+  const data = await api('/api/conversations');
+  S.convs = (data?.conversations || [])
+    .sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt));
+  renderConvList();
+}
+
+async function loadConv(id) {
+  if (S.dirty && S.msgs.length) await silentSave();
+  const data = await api(`/api/conversations/${id}`);
+  if (!data?.conversation) { toast('Failed to load'); return; }
+  const c = data.conversation;
+  S.activeId = id;
+  S.msgs     = c.messages || [];
+  S.dirty    = false;
+  saveLocal();
+  renderMsgs();
+  renderConvList();
+  closeSidebar();
+}
+
+function deriveTitle() {
+  const first = S.msgs.find(m=>m.role==='user');
+  return (first?.content||'Untitled').slice(0,60).trim();
+}
+
+async function silentSave() {
+  if (!S.msgs.length) return;
+  if (!S.activeId) S.activeId = genId();
+  await api('/api/conversations', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      id: S.activeId, title: deriveTitle(),
+      messages: S.msgs, model: S.activeModel,
+    }),
+  });
+  S.dirty = false;
+  saveLocal();
+}
+
+async function saveConv() {
+  if (!S.msgs.length) { toast('Nothing to save'); return; }
+  await silentSave();
+  await fetchConvs();
+  toast('Saved ✓');
+}
+
+async function newChat() {
+  if (S.dirty && S.msgs.length) await silentSave();
+  S.activeId = null; S.msgs = []; S.dirty = false;
+  saveLocal(); renderMsgs(); renderConvList();
+  closeSidebar(); $('msgInput').focus();
+}
+
+async function renameConv(id) {
+  const c = S.convs.find(x=>x.id===id);
+  const t = prompt('Rename conversation:', c?.title||'');
+  if (!t?.trim()) return;
+  const r = await api(`/api/conversations/${id}`, {
+    method: 'PATCH',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({title: t.trim()}),
+  });
+  if (r!==null) { await fetchConvs(); toast('Renamed'); }
+}
+
+async function exportConv(id) {
+  let msgs = (id===S.activeId) ? S.msgs : null;
+  if (!msgs) {
+    const d = await api(`/api/conversations/${id}`);
+    msgs = d?.conversation?.messages || [];
+  }
+  const c    = S.convs.find(x=>x.id===id);
+  const text = msgs.map(m=>`[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n---\n\n');
+  const blob = new Blob([text],{type:'text/plain'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = ((c?.title||'conversation').replace(/[^\w\s-]/g,'').trim()||'conversation')+'.txt';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+
+async function deleteConv(id) {
+  if (!confirm('Delete this conversation?')) return;
+  await api(`/api/conversations/${id}`, {method:'DELETE'});
+  if (S.activeId===id) {
+    S.activeId=null; S.msgs=[]; S.dirty=true;
+    saveLocal(); renderMsgs();
+  }
+  S.convs = S.convs.filter(c=>c.id!==id);
+  renderConvList();
+  toast('Deleted');
+}
+
+/* =====================================================================
+   CHAT / STREAMING
+   ===================================================================== */
+async function sendMsg() {
+  const ta   = $('msgInput');
+  const text = ta.value.trim();
+  if (!text || S.streaming) return;
+
+// --- LOCAL COMMANDS (no model call) ---
+  if (/^(\/tools|GET\s+\/api\/horus\/tools)\s*$/i.test(text)) {
+    ta.value = '';
+    resizeTa();
+
+    // show the user's request
+    S.msgs.push({ role: 'user', content: text });
+    S.dirty = true;
+    appendUserBubble(text);
+
+const data = await api('/api/horus/tools');
+const tools = Array.isArray(data?.tools) ? data.tools : [];
+    const reply = tools.length
+  ? tools.map(t => `- ${t.name}: ${t.description}`).join('\n')
+  : '(No tools returned)';
+
+    const el = appendAssistantEl();
+    finalizeAssistant(el, reply);
+
+    S.msgs.push({ role: 'assistant', content: reply });
+    saveLocal();
+    scrollBottom();
+    return;
+  }
+
+  ta.value = '';
+  resizeTa();
+
+  // Remove empty-state placeholder
+  $('chatArea').querySelector('.empty-state')?.remove();
+
+  S.msgs.push({role:'user', content:text});
+
+  // Embed pending file attachment — image goes into .images[], text gets appended to content
+  let bubbleText = text;
+  if (S.pendingFile) {
+    const lastMsg = S.msgs[S.msgs.length - 1];
+    if (S.pendingFile.type === 'image') {
+      lastMsg.images = [S.pendingFile.base64];
+      bubbleText = text + '\n📎 ' + S.pendingFile.filename;
+    } else if (S.pendingFile.type === 'text') {
+      lastMsg.content += '\n\n```\n' + S.pendingFile.content + '\n```';
+      bubbleText = text + '\n📎 ' + S.pendingFile.filename;
+    }
+    clearAttachment();
+  }
+
+  S.dirty = true;
+  appendUserBubble(bubbleText);
+
+  if (!S.activeId) S.activeId = genId();
+
+  S.streaming = true;
+  S.abort     = new AbortController();
+  $('sendBtn').disabled = true;
+  $('stopBtn').disabled = false;
+
+  const aEl = appendAssistantEl();
+  let accum = '';
+
+  try {
+    const res = await fetch('/api/horus/chat/stream', {
+      method:  'POST',
+      headers: (() => {
+        const h = {'Content-Type':'application/json'};
+        if (S.auth) h.Authorization = S.auth;
+        return h;
+      })(),
+      body: JSON.stringify({
+        messages:          S.msgs,
+        model:             S.activeModel,
+        userSelectedModel: userSelectedModel(),
+        conversationId:    S.activeId,
+      }),
+      signal: S.abort.signal,
+    });
+
+    if (!res.ok) {
+      let em=`Server error ${res.status}`;
+      try { const d=await res.json(); em=d.error||d.message||em; } catch(_){}
+      throw new Error(em);
+    }
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+    let   done    = false;
+
+    while (!done) {
+      const {value, done: streamDone} = await reader.read();
+      if (streamDone) break;
+      buf += decoder.decode(value, {stream:true});
+
+      // Split on double-newline (SSE event separator)
+      const parts = buf.split('\n\n');
+      buf = parts.pop() ?? '';
+
+      for (const part of parts) {
+        for (const line of part.split('\n')) {
+          const t = line.trim();
+          if (!t.startsWith('data:')) continue;
+          const raw = t.slice(5).trim();
+          if (!raw || raw==='[DONE]') continue;
+
+          let evt;
+          try { evt = JSON.parse(raw); } catch(_){ continue; }
+
+          if (evt.type === 'status') {
+            // Update the spinning status line with round + model info
+            const label = aEl.querySelector('.think-label');
+            const panel = aEl.querySelector('.thinking-panel');
+            if (panel) panel.style.display = 'flex';
+            if (label) label.textContent = `Round ${evt.round}/${evt.max} · ${evt.model}`;
+
+          } else if (evt.type === 'tools' || evt.type === 'toolCalls') {
+            // Add a pending row for each tool call
+            const calls = evt.tools || evt.toolCalls || evt.results || [];
+            const panel = aEl.querySelector('.thinking-panel');
+            if (panel) {
+              calls.forEach(tc => {
+                const name = tc.name || tc.function?.name || '';
+                const args = JSON.stringify(tc.arguments || tc.args || {});
+                const row  = document.createElement('div');
+                row.className = 'think-row';
+                row.dataset.tool = name;
+                row.innerHTML =
+                  `<span class="think-icon">🔧</span>` +
+                  `<span class="think-name">${esc(name)}</span>` +
+                  `<span class="think-args">${esc(args.slice(0,80))}${args.length>80?'…':''}</span>`;
+                panel.appendChild(row);
+              });
+            }
+            scrollBottom();
+
+          } else if (evt.type === 'tool_result') {
+            // Fallback checkmark — only fires if tool_end didn't already mark the row
+            const panel = aEl.querySelector('.thinking-panel');
+            if (panel) {
+              const row = [...panel.querySelectorAll('.think-row')]
+                .find(r => r.dataset.tool === evt.name
+                  && !r.querySelector('.think-check')
+                  && !r.querySelector('.think-exitok')
+                  && !r.querySelector('.think-exitfail'));
+              if (row) {
+                const check = document.createElement('span');
+                check.className = 'think-check';
+                check.textContent = '✓';
+                row.appendChild(check);
+              }
+            }
+
+          } else if (evt.type === 'tool_start') {
+            // Find the first unstarted think-row for this tool, annotate with live timer
+            const { tool: toolName, runId, ts } = evt;
+            const panel = aEl.querySelector('.thinking-panel');
+            if (panel) {
+              const row = [...panel.querySelectorAll('.think-row')]
+                .find(r => r.dataset.tool === toolName && !r.dataset.runId);
+              if (row) {
+                row.dataset.runId = runId;
+
+                // Append timer element
+                const timerEl = document.createElement('span');
+                timerEl.className = 'think-timer';
+                timerEl.textContent = '0.0s';
+                row.appendChild(timerEl);
+
+                // Output pre inserted right after the row
+                const outputEl = document.createElement('pre');
+                outputEl.className = 'think-output';
+                outputEl.dataset.runId = runId;
+                row.after(outputEl);
+
+                // Tick the elapsed time every 100 ms
+                const startTs = ts || Date.now();
+                const timerId = setInterval(() => {
+                  if (!timerEl.isConnected) { clearInterval(timerId); return; }
+                  timerEl.textContent = ((Date.now() - startTs) / 1000).toFixed(1) + 's';
+                }, 100);
+
+                toolRunMap.set(runId, { row, outputEl, timerId });
+              }
+            }
+            scrollBottom();
+
+          } else if (evt.type === 'tool_tick') {
+            // Timer already ticking on the client; nothing extra needed
+
+          } else if (evt.type === 'tool_chunk') {
+            // Append a live chunk to the output pre
+            const run = toolRunMap.get(evt.runId);
+            if (run) {
+              run.outputEl.classList.add('has-content');
+              if (evt.stream === 'stderr') {
+                const s = document.createElement('span');
+                s.style.color = 'var(--danger)';
+                s.textContent = evt.chunk;
+                run.outputEl.appendChild(s);
+              } else {
+                run.outputEl.appendChild(document.createTextNode(evt.chunk));
+              }
+              run.outputEl.scrollTop = run.outputEl.scrollHeight;
+              scrollBottom();
+            }
+
+          } else if (evt.type === 'tool_output') {
+            // Fill output area with final stdout/stderr if not already populated by chunks
+            const run = toolRunMap.get(evt.runId);
+            if (run && !run.outputEl.classList.contains('has-content')) {
+              const { stdout = '', stderr = '' } = evt;
+              if (stdout || stderr) {
+                run.outputEl.classList.add('has-content');
+                if (stdout) run.outputEl.appendChild(document.createTextNode(stdout));
+                if (stderr) {
+                  const s = document.createElement('span');
+                  s.style.color = 'var(--danger)';
+                  s.textContent = stderr;
+                  run.outputEl.appendChild(s);
+                }
+              }
+            }
+
+          } else if (evt.type === 'tool_end') {
+            // Stop timer, show final duration + exit status badge
+            const run = toolRunMap.get(evt.runId);
+            if (run) {
+              clearInterval(run.timerId);
+              const timerEl = run.row.querySelector('.think-timer');
+              if (timerEl) {
+                timerEl.remove(); // replaced by exit badge below
+              }
+              // Remove any existing fallback checkmark
+              run.row.querySelector('.think-check')?.remove();
+              const exitEl = document.createElement('span');
+              const ok = evt.exitCode === 0;
+              exitEl.className = ok ? 'think-exitok' : 'think-exitfail';
+              exitEl.textContent = ok
+                ? `✓ ${(evt.durationMs / 1000).toFixed(1)}s`
+                : `✗(${evt.exitCode}) ${(evt.durationMs / 1000).toFixed(1)}s`;
+              run.row.appendChild(exitEl);
+              scrollBottom();
+            }
+
+          } else if (evt.type === 'tool_error') {
+            // Show error in output area, stop timer
+            const run = toolRunMap.get(evt.runId);
+            if (run) {
+              clearInterval(run.timerId);
+              run.outputEl.classList.add('has-content');
+              const s = document.createElement('span');
+              s.style.color = 'var(--danger)';
+              s.textContent = 'Error: ' + (evt.message || 'unknown');
+              run.outputEl.appendChild(s);
+            }
+
+          } else if (evt.type === 'token' && evt.text) {
+            // First token — hide the thinking panel, start streaming text
+            const panel = aEl.querySelector('.thinking-panel');
+            if (panel) panel.style.display = 'none';
+            accum += evt.text;
+            streamToken(aEl, accum);
+
+          } else if (evt.type === 'meta') {
+            if (evt.model && !S.activeModel) {
+              S.activeModel = evt.model; updateBadge();
+            }
+
+          } else if (evt.type === 'image') {
+            appendImg(aEl, evt);
+
+          } else if (evt.type === 'video') {
+            appendVid(aEl, evt);
+
+          } else if (evt.type === 'error') {
+            showMsgErr(aEl, evt.error || 'Unknown error');
+
+          } else if (evt.type === 'done') {
+            done = true; break;
+          }
+        }
+        if (done) break;
+      }
+    }
+
+  } catch(e) {
+    if (e.name==='AbortError') {
+      appendSysNote(aEl, '— Stopped —');
+    } else {
+      showMsgErr(aEl, e.message);
+    }
+  } finally {
+    if (accum) {
+      finalizeAssistant(aEl, accum);
+      S.msgs.push({role:'assistant', content:accum});
+      S.dirty = true;
+      saveLocal();
+    } else if (!aEl.querySelector('.msg-body')?.textContent?.trim()) {
+      aEl.remove();
+    }
+    S.streaming = false;
+    S.abort     = null;
+    $('sendBtn').disabled = false;
+    $('stopBtn').disabled = true;
+  }
+}
+
+function stopStream() {
+  S.abort?.abort();
+}
+
+function clearChat() {
+  if (S.msgs.length && !confirm('Clear this chat?')) return;
+  S.activeId = null; S.msgs = []; S.dirty = false;
+  saveLocal(); renderMsgs(); $('msgInput').focus();
+}
+
+/* =====================================================================
+   RENDER MESSAGES
+   ===================================================================== */
+function renderMsgs() {
+  const area = $('chatArea');
+  area.innerHTML = '';
+  if (!S.msgs.length) {
+    area.innerHTML = '';
+    return;
+  }
+  S.msgs.forEach(m => {
+    if (m.role==='user') {
+      appendUserBubble(m.content, false);
+    } else if (m.role==='assistant') {
+      const el = appendAssistantEl(false);
+      finalizeAssistant(el, m.content);
+    }
+  });
+  scrollBottom();
+}
+
+function appendUserBubble(content, scroll=true) {
+  const div = document.createElement('div');
+  div.className = 'msg msg-user';
+  div.innerHTML = `<div class="msg-bubble">${esc(content)}</div>`;
+  $('chatArea').appendChild(div);
+  if (scroll) scrollBottom();
+  return div;
+}
+
+function appendAssistantEl(scroll=true) {
+  const div = document.createElement('div');
+  div.className = 'msg msg-assistant';
+  div.innerHTML =
+    `<div class="msg-avatar" aria-hidden="true">⬡</div>` +
+    `<div class="msg-content">` +
+      `<div class="thinking-panel">` +
+        `<div class="think-status">` +
+          `<span class="think-spinner">⟳</span>` +
+          `<span class="think-label">Thinking…</span>` +
+        `</div>` +
+      `</div>` +
+      `<div class="msg-body"></div>` +
+    `</div>`;
+  $('chatArea').appendChild(div);
+  if (scroll) scrollBottom();
+  return div;
+}
+
+function streamToken(el, content) {
+  const body = el.querySelector('.msg-body');
+  if (body) { body.innerHTML = esc(content) + '<span class="cursor-blink">▋</span>'; scrollBottom(); }
+}
+
+function finalizeAssistant(el, content) {
+  const body = el.querySelector('.msg-body');
+  if (!body) return;
+  // Also ensure thinking panel is hidden on finalize (e.g. when re-rendering history)
+  const panel = el.querySelector('.thinking-panel');
+  if (panel) panel.style.display = 'none';
+  try {
+    body.innerHTML = marked.parse(content, {breaks:true, gfm:true});
+    body.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  } catch(_) {
+    body.textContent = content;
+  }
+  scrollBottom();
+}
+
+function appendTools(el, tools) {
+  const content = el.querySelector('.msg-content');
+  if (!content) return;
+  const names = tools
+    .map(t => t.tool || t.name || t.function?.name || (typeof t==='string'?t:''))
+    .filter(Boolean);
+  if (!names.length) return;
+  const div = document.createElement('div');
+  div.className = 'tools-used';
+  div.innerHTML = `<span class="tools-label">Tools used:</span> `
+    + names.map(n=>`<span class="tool-tag">${esc(n)}</span>`).join(' ');
+  content.appendChild(div);
+}
+
+function appendImg(el, evt) {
+  const content = el.querySelector('.msg-content');
+  if (!content || !evt.url) return;
+  const cap = esc(evt.prompt || evt.filename || '');
+  const wrap = document.createElement('div');
+  wrap.className = 'media-wrap';
+  wrap.innerHTML = `<a href="${esc(evt.url)}" target="_blank" rel="noopener">` +
+    `<img src="${esc(evt.url)}" alt="${cap}" loading="lazy"></a>` +
+    (cap ? `<p class="media-caption">${cap}</p>` : '');
+  content.appendChild(wrap);
+  scrollBottom();
+}
+
+function appendVid(el, evt) {
+  const content = el.querySelector('.msg-content');
+  if (!content || !evt.url) return;
+  const cap = esc(evt.prompt || evt.filename || '');
+  const wrap = document.createElement('div');
+  wrap.className = 'media-wrap';
+  wrap.innerHTML = `<video controls preload="metadata" src="${esc(evt.url)}"></video>` +
+    (cap ? `<p class="media-caption">${cap}</p>` : '');
+  content.appendChild(wrap);
+  scrollBottom();
+}
+
+function showMsgErr(el, msg) {
+  const content = el?.querySelector('.msg-content');
+  const div = document.createElement('div');
+  div.className = 'msg-error';
+  div.textContent = 'Error: ' + msg;
+  (content || $('chatArea')).appendChild(div);
+  scrollBottom();
+}
+
+function appendSysNote(el, text) {
+  const content = el?.querySelector('.msg-content');
+  if (!content) return;
+  const div = document.createElement('div');
+  div.className = 'sys-note';
+  div.textContent = text;
+  content.appendChild(div);
+}
+
+/* =====================================================================
+   CONVERSATION LIST
+   ===================================================================== */
+function renderConvList() {
+  const list = $('convList');
+  const q    = $('searchInput').value.toLowerCase().trim();
+  const data = q ? S.convs.filter(c=>(c.title||'').toLowerCase().includes(q)) : S.convs;
+
+  list.innerHTML = '';
+  if (!data.length) {
+    const li = document.createElement('li');
+    li.className = 'conv-empty';
+    li.textContent = q ? 'No results' : 'No conversations yet';
+    list.appendChild(li);
+    return;
+  }
+
+  data.forEach(conv => {
+    const li    = document.createElement('li');
+    li.className = 'conv-item' + (conv.id===S.activeId?' active':'');
+    li.dataset.id = conv.id;
+    const date  = fmtDate(conv.updatedAt);
+    const count = conv.messageCount ? `${conv.messageCount} msg` : '';
+
+    li.innerHTML =
+      `<div class="conv-main" role="button" tabindex="0" aria-label="Load: ${esc(conv.title||'Untitled')}">` +
+        `<span class="conv-title">${esc(conv.title||'Untitled')}</span>` +
+        `<div class="conv-meta">${date?`<span>${date}</span>`:''}${count?`<span>${count}</span>`:''}</div>` +
+      `</div>` +
+      `<button class="conv-menu-btn" aria-label="Options" data-id="${esc(conv.id)}">⋮</button>`;
+
+    li.querySelector('.conv-main').addEventListener('click', () => loadConv(conv.id));
+    li.querySelector('.conv-main').addEventListener('keydown', e => {
+      if (e.key==='Enter'||e.key===' ') { e.preventDefault(); loadConv(conv.id); }
+    });
+    li.querySelector('.conv-menu-btn').addEventListener('click', e => {
+      e.stopPropagation(); showCtx(e, conv.id);
+    });
+
+    list.appendChild(li);
+  });
+}
+
+/* =====================================================================
+   CONTEXT MENU
+   ===================================================================== */
+function showCtx(e, id) {
+  S.ctxId = id;
+  const m = $('contextMenu');
+  m.style.display = 'block';
+  const x = Math.min(e.clientX, window.innerWidth  - 158);
+  const y = Math.min(e.clientY, window.innerHeight - 130);
+  m.style.left = x+'px'; m.style.top = y+'px';
+}
+function hideCtx() { $('contextMenu').style.display='none'; }
+
+/* =====================================================================
+   SIDEBAR
+   ===================================================================== */
+function toggleSidebar() {
+  const s = $('sidebar'), btn = $('hamburger');
+  if (window.innerWidth <= 768) {
+    if (s.classList.contains('open')) { closeSidebar(); }
+    else {
+      s.classList.add('open');
+      $('sidebarOverlay').classList.add('show');
+      btn.setAttribute('aria-expanded','true');
+    }
+  } else {
+    const collapsing = !s.classList.contains('collapsed');
+    s.classList.toggle('collapsed');
+    btn.setAttribute('aria-expanded', collapsing ? 'false' : 'true');
+  }
+}
+function closeSidebar() {
+  $('sidebar').classList.remove('open');
+  $('sidebarOverlay').classList.remove('show');
+  $('hamburger').setAttribute('aria-expanded','false');
+}
+
+/* =====================================================================
+   UPLOADS
+   ===================================================================== */
+async function uploadFile() {
+  const inp    = $('fileInput');
+  const status = $('uploadStatus');
+  const file   = inp.files?.[0];
+  if (!file) { status.textContent='No file selected.'; return; }
+
+  status.textContent = 'Uploading…';
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const res = await fetch('/api/upload', {method:'POST', body:form, headers: (S.auth ? {'Authorization': S.auth} : undefined)});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const d = await res.json();
+    status.textContent = '✓ ' + (d.filename||d.name||d.file||file.name);
+    inp.value = '';
+    await fetchUploads();
+  } catch(e) {
+    status.textContent = '✗ Upload failed: ' + e.message;
+  }
+}
+
+async function fetchUploads() {
+  const data = await api('/api/uploads');
+  if (!data) return;
+  // Server returns the array directly (not wrapped in {files:[]})
+  const files = Array.isArray(data) ? data : (data.files || []);
+  const list  = $('uploadsList');
+  list.innerHTML = '';
+  if (!files.length) {
+    const li = document.createElement('li');
+    li.style.color='var(--text3)'; li.textContent='No uploads yet';
+    list.appendChild(li); return;
+  }
+  files.forEach(f => {
+    const name = typeof f==='string' ? f : (f.name||f.filename||String(f));
+    const li   = document.createElement('li');
+    li.innerHTML =
+      `<span class="file-name"><a href="/uploads/${encodeURIComponent(name)}" target="_blank" rel="noopener">${esc(name)}</a></span>` +
+      `<button class="analyze-btn" onclick="analyzeUpload(${JSON.stringify(name)})">Analyze ▶</button>`;
+    list.appendChild(li);
+  });
+}
+
+async function analyzeUpload(filename) {
+  const status = $('uploadStatus');
+  status.textContent = 'Loading ' + filename + '…';
+  try {
+    const res = await fetch('/api/uploads/' + encodeURIComponent(filename) + '/content',
+      { headers: S.auth ? { 'Authorization': S.auth } : {} });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.type === 'unsupported') {
+      status.textContent = '✗ ' + data.message;
+      return;
+    }
+    S.pendingFile = { ...data, filename };
+    status.textContent = '';
+    // Close panel and show badge
+    $('uploadPanel').classList.remove('open');
+    $('attachmentName').textContent = filename;
+    $('attachmentBadge').classList.add('visible');
+    // Pre-fill a sensible prompt if textarea is empty
+    const ta = $('msgInput');
+    if (!ta.value.trim()) {
+      ta.value = data.type === 'image'
+        ? 'Describe and analyze this image in detail.'
+        : 'Analyze this file and summarize its contents.';
+      resizeTa();
+    }
+    ta.focus();
+  } catch(e) {
+    status.textContent = '✗ Failed to load: ' + e.message;
+  }
+}
+
+function clearAttachment() {
+  S.pendingFile = null;
+  $('attachmentBadge').classList.remove('visible');
+  $('attachmentName').textContent = '';
+}
+
+/* =====================================================================
+   AUTOSAVE
+   ===================================================================== */
+function setupAutosave() {
+  setInterval(async () => {
+    if (S.dirty && S.msgs.length && !S.streaming) {
+      await silentSave();
+      await fetchConvs();
+    }
+  }, 30000);
+}
+
+
+/* =====================================================================
+   SYSTEM STATUS (GPU / VRAM / UPTIME)
+   ===================================================================== */
+function fmtGB(mb) {
+  const n = Number(mb);
+  if (!Number.isFinite(n)) return '—';
+  return (n / 1024).toFixed(n >= 10240 ? 0 : 1); // 10GB+ -> no decimals
+}
+
+async function refreshSystemStatus() {
+  // Server endpoint returns: { gpu, vramUsed, vramTotal, uptime }
+  const d = await api('/api/system/status');
+  if (!d) return;
+
+  const gpuEl  = $('sysGpu');
+  const vramEl = $('sysVram');
+  const upEl   = $('sysUptime');
+
+  if (gpuEl)  gpuEl.textContent  = `GPU ${d.gpu ?? '—'}`;
+  if (vramEl) vramEl.textContent = `VRAM ${fmtGB(d.vramUsed)}/${fmtGB(d.vramTotal)} GB`;
+  if (upEl)   upEl.textContent   = `Up ${d.uptime || '—'}`;
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+async function init() {
+  loadLocal();
+  await Promise.allSettled([fetchModels(), fetchConvs()]);
+
+  // Restore saved model in dropdown
+  if (S.activeModel) {
+    const sel = $('modelSelect');
+    if (sel.querySelector(`option[value="${CSS.escape(S.activeModel)}"]`)) {
+      sel.value = S.activeModel;
+    }
+    updateBadge();
+  }
+
+  renderMsgs();
+  setupAutosave();
+
+  refreshSystemStatus();
+  setInterval(refreshSystemStatus, 5000);
+
+  /* -- event listeners -- */
+
+  // sidebar
+  $('hamburger').addEventListener('click', toggleSidebar);
+  $('sidebarOverlay').addEventListener('click', closeSidebar);
+  $('newChatBtn').addEventListener('click', newChat);
+  $('searchInput').addEventListener('input', renderConvList);
+
+  // models
+  $('modelSelect').addEventListener('change', e => switchModel(e.target.value));
+  $('activeModelBadge').addEventListener('click', openModelPicker);
+  $('modelPickerBackdrop').addEventListener('click', e => { if (e.target === $('modelPickerBackdrop')) closeModelPicker(); });
+
+  // composer
+  $('sendBtn').addEventListener('click', sendMsg);
+  $('stopBtn').addEventListener('click', stopStream);
+  $('clearBtn').addEventListener('click', clearChat);
+  $('saveBtn').addEventListener('click', saveConv);
+
+  $('msgInput').addEventListener('keydown', e => {
+    if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  });
+  $('msgInput').addEventListener('input', resizeTa);
+
+  // upload
+  $('uploadToggle').addEventListener('click', () => {
+    const p = $('uploadPanel');
+    p.classList.toggle('open');
+    if (p.classList.contains('open')) fetchUploads();
+  });
+  $('uploadBtn').addEventListener('click', uploadFile);
+
+  // context menu
+  $('contextMenu').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id     = S.ctxId;
+    hideCtx();
+    if (!id) return;
+    if (action==='rename') await renameConv(id);
+    if (action==='export') await exportConv(id);
+    if (action==='delete') await deleteConv(id);
+  });
+
+  document.addEventListener('click', e => {
+    if (!$('contextMenu').contains(e.target)) hideCtx();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key==='Escape') { hideCtx(); closeSidebar(); }
+  });
+
+  $('msgInput').focus();
+}
+
+// Boot — CDN scripts are loaded synchronously in <head> so they're ready here
+if (document.readyState==='loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+
+/* =====================================================================
+   PTY TERMINAL PANEL — additive block
+   Uses fetch+ReadableStream (not native EventSource) so Auth headers work.
+   Gracefully no-ops if HORUS_ENABLE_PTY is not active on the server.
+   ===================================================================== */
+(function initPtyTerminal() {
+  'use strict';
+
+  const PTY_SESSION = 'default';
+  let termStream = null; // { close() } handle for the active SSE connection
+
+  /* ── auth-aware fetch helper ─────────────────────────────────────── */
+  function ptyFetch(path, opts) {
+    const o = Object.assign({}, opts);
+    o.headers = Object.assign({ 'Content-Type': 'application/json' }, opts && opts.headers || {});
+    if (S.auth) o.headers.Authorization = S.auth;
+    return fetch(path, o);
+  }
+
+  /* ── write keystrokes to the PTY ────────────────────────────────── */
+  function termWrite(input) {
+    ptyFetch('/api/horus/pty/' + PTY_SESSION + '/write', {
+      method: 'POST',
+      body:   JSON.stringify({ input }),
+    }).catch(function() {});
+  }
+
+  /* ── SSE via fetch so we can send Authorization header ──────────── */
+  function connectTermStream() {
+    if (termStream) return;
+    var active = true;
+    var ctrl   = new AbortController();
+
+    (async function loop() {
+      while (active) {
+        try {
+          const res = await ptyFetch('/api/horus/pty/' + PTY_SESSION + '/stream', {
+            signal: ctrl.signal,
+          });
+          if (!res.ok || !res.body) {
+            setTermDot(false);
+            await sleep(3000);
+            continue;
+          }
+          setTermDot(true);
+
+          const reader = res.body.getReader();
+          const dec    = new TextDecoder();
+          let   buf    = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const parts = buf.split('\n\n');
+            buf = parts.pop() || '';
+            for (const part of parts) {
+              for (const line of part.split('\n')) {
+                const t = line.trim();
+                if (!t.startsWith('data:')) continue;
+                const raw = t.slice(5).trim();
+                if (!raw) continue;
+                try {
+                  const evt = JSON.parse(raw);
+                  if (typeof evt.data === 'string') appendTermText(evt.data);
+                } catch(_) {}
+              }
+            }
+          }
+        } catch(e) {
+          if (!active) break;
+          setTermDot(false);
+          await sleep(3000);
+        }
+        if (active) setTermDot(false);
+      }
+    })();
+
+    termStream = {
+      close: function() {
+        active = false;
+        ctrl.abort();
+        termStream = null;
+        setTermDot(false);
+      },
+    };
+  }
+
+  function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+  function setTermDot(ok) {
+    var dot = $('termHeader') && $('termHeader').querySelector('.term-status-dot');
+    if (dot) dot.style.color = ok ? 'var(--accent)' : 'var(--danger)';
+  }
+
+  /* ── append raw PTY output, strip common ANSI escapes ───────────── */
+  function appendTermText(raw) {
+    var out = $('termOutput');
+    if (!out) return;
+    var atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
+    // Strip: CSI sequences, OSC sequences, lone ESC pairs
+    var clean = raw
+      .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
+      .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+      .replace(/\x1b[=>]/g, '')
+      .replace(/\r/g, '');
+    out.appendChild(document.createTextNode(clean));
+    if (atBottom) out.scrollTop = out.scrollHeight;
+  }
+
+  /* ── panel open / close ─────────────────────────────────────────── */
+  function openTerm() {
+    var p = $('termPanel');
+    if (!p) return;
+    p.style.display = 'flex';
+    connectTermStream();
+    var inp = $('termInput');
+    if (inp) inp.focus();
+  }
+
+  function closeTerm() {
+    var p = $('termPanel');
+    if (p) p.style.display = 'none';
+    if (termStream) termStream.close();
+  }
+
+  /* ── send input line ────────────────────────────────────────────── */
+  function sendTermInput() {
+    var inp = $('termInput');
+    if (!inp) return;
+    var v = inp.value;
+    inp.value = '';
+    termWrite(v + '\n');
+  }
+
+  /* ── wire up UI elements ────────────────────────────────────────── */
+  function wireTermUI() {
+    var toggle = $('termToggle');
+    if (!toggle) return; // PTY panel not in DOM
+
+    toggle.addEventListener('click', function() {
+      var p = $('termPanel');
+      if (!p) return;
+      if (p.style.display === 'none' || !p.style.display) openTerm();
+      else closeTerm();
+    });
+
+    var closeBtn = $('termCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeTerm);
+
+    var clearBtn = $('termClearBtn');
+    if (clearBtn) clearBtn.addEventListener('click', function() {
+      var o = $('termOutput'); if (o) o.textContent = '';
+    });
+
+    var ctrlC = $('termCtrlC');
+    if (ctrlC) ctrlC.addEventListener('click', function() { termWrite('\x03'); });
+
+    var sendBtn = $('termSendBtn');
+    if (sendBtn) sendBtn.addEventListener('click', sendTermInput);
+
+    var termInput = $('termInput');
+    if (termInput) {
+      termInput.addEventListener('keydown', function(e) {
+        switch (e.key) {
+          case 'Enter':     e.preventDefault(); sendTermInput();         break;
+          case 'Tab':       e.preventDefault(); termWrite('\t');          break;
+          case 'ArrowUp':   e.preventDefault(); termWrite('\x1b[A');     break;
+          case 'ArrowDown': e.preventDefault(); termWrite('\x1b[B');     break;
+          default:
+            // Ctrl+C passthrough (when focus is in the input box)
+            if (e.key === 'c' && e.ctrlKey) { e.preventDefault(); termWrite('\x03'); }
+        }
+      });
+    }
+  }
+
+  // Defer wiring until after the main init() has run
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wireTermUI);
+  } else {
+    Promise.resolve().then(wireTermUI);
+  }
+})();
+/* ── END PTY TERMINAL PANEL ─────────────────────────────────────────────── */
+</script>
+</body>
+</html>
+
