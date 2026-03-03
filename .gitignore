@@ -1,8 +1,22 @@
+# deps
 node_modules/
-logs/
+
+# runtime/private data
 data/
+logs/
 uploads/
-*.log
+
+# secrets
 .env
 .env.*
+*.key
+*.pem
+
+# OS/editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# logs
+*.log
