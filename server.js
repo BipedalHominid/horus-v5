@@ -659,6 +659,7 @@ try {
     body: JSON.stringify({
       model,
       stream: false,
+      keep_alive: 0,
       messages: currentMessages,
       tools: TOOL_DEFINITIONS,
     }),

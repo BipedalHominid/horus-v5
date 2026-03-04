@@ -677,7 +677,13 @@ function populateModelDrop() {
   }
   S.models.forEach(m => {
     const o = document.createElement('option');
-    o.value = m.name; o.textContent = m.name;
+    o.value = m.name;
+const n = m.name.toLowerCase();
+o.textContent =
+  n.includes("glm") ? "⚡ " + m.name :
+  n.includes("qwen") ? "💻 " + m.name :
+  n.includes("llava") ? "👁 " + m.name :
+  m.name;
     if (m.name === S.activeModel) o.selected = true;
     sel.appendChild(o);
   });
