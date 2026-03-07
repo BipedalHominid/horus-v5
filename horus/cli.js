@@ -26,6 +26,9 @@ const BASE = process.env.HORUS_BASE_URL || "http://127.0.0.1:8080";
 const OLLAMA_TAGS = process.env.OLLAMA_TAGS_URL || "http://127.0.0.1:11434/api/tags";
 const HORUS_TOKEN = (process.env.HORUS_TOKEN || "").toString();
 
+const HORUS_USER = (process.env.HORUS_USER || "").toString();
+const HORUS_PASS = (process.env.HORUS_PASS || "").toString();
+
 // Stable conversation id for CLI session (server will persist this thread)
 const conversationId = process.env.HORUS_CONVERSATION_ID || "cli-main";
 
@@ -39,14 +42,22 @@ const history = [];
 function apiHeaders(json = true) {
   const h = {};
   if (json) h["Content-Type"] = "application/json";
+
+  // Prefer Basic Auth if provided
+  if (HORUS_USER && HORUS_PASS) {
+    const tok = Buffer.from(`${HORUS_USER}:${HORUS_PASS}`).toString("base64");
+    h["Authorization"] = `Basic ${tok}`;
+  }
+
+  // Optional token auth (if your server uses it)
   if (HORUS_TOKEN) h["X-HORUS-TOKEN"] = HORUS_TOKEN;
+
   return h;
 }
-
-function requireTokenOrWarn() {
-  if (!HORUS_TOKEN) {
-    console.log("⚠️  HORUS_TOKEN is not set. Your server requires it for /api/*.");
-    console.log('    Set it with: export HORUS_TOKEN="yourtoken"\n');
+function requireAuthOrWarn() {
+  if (!HORUS_TOKEN && !(HORUS_USER && HORUS_PASS)) {
+    console.log("⚠️  No auth configured for Horus CLI.");
+    console.log('    Set HORUS_USER/HORUS_PASS or HORUS_TOKEN\n');
   }
 }
 
@@ -70,7 +81,7 @@ async function safeReadResponseText(res) {
 
 // --- Core chat send (SSE stream) ---
 async function send(msg) {
-  requireTokenOrWarn();
+  requireAuthOrWarn();
 
   history.push({ role: "user", content: msg });
 
@@ -228,7 +239,7 @@ async function listModels() {
 }
 
 async function listTools() {
-  requireTokenOrWarn();
+  requireAuthOrWarn();
   try {
     const res = await fetch(BASE + "/api/horus/tools", {
       headers: apiHeaders(false),

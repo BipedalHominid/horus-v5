@@ -9,7 +9,8 @@ const __dirname = path.dirname(__filename);
 
 // 1) Embed your PUBLIC key here (safe to ship)
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAIOjl5HV040pq3b5dTcB/Y5izfiV40KJpniulK6j6zn4=                                        -----END PUBLIC KEY-----
+MCowBQYDK2VwAyEAIOjl5HV040pq3b5dTcB/Y5izfiV40KJpniulK6j6zn4=
+-----END PUBLIC KEY-----
 
 function die(msg) {
   console.error(`[license] ${msg}`);

@@ -92,8 +92,8 @@ app.get("/", (req, res) => {
 
 const MODELS = {
   FAST:   "llama3.1:8b",
-  CODE:   "qwen2.5-coder:32b",
-  REASON: "deepseek-r1:32b",
+  CODE:   "GLM-4.7-Flash:latest",
+  REASON: "qwen2.5-coder:32b",
   VISION: "llava:34b"
 };
 
@@ -323,10 +323,6 @@ const TOOL_DEFINITIONS = [
             type: "number",
             description: "Cap captured output (UI should show if truncated)",
           },
-          stream: {
-            type: "boolean",
-            description: "If true, stream output incrementally to UI",
-          },
         },
         required: ["command"],
       },
@@ -473,11 +469,17 @@ app.get("/api/horus/tools", (req, res) => {
 // Runs a bash command with spawn so stdout/stderr stream live as tool_chunk events.                                                // Resolves with { success, stdout, stderr, exitCode } when the process closes.
 function runBashStreaming(args, runId, send) {
   return new Promise((resolve) => {
-    const { command, timeout = 30000 } = args;
+    const { command, timeout = 30000, cwd, env, max_output_bytes } = args;
+    const maxBytes = typeof max_output_bytes === "number" && max_output_bytes > 0
+      ? max_output_bytes
+      : Infinity;
     let stdout = "";
     let stderr = "";
     let settled = false;
-    const proc = spawn("/bin/bash", ["-c", command]);
+    const spawnOpts = {};
+    if (cwd) spawnOpts.cwd = path.resolve(expandPath(cwd));
+    if (env && typeof env === "object") spawnOpts.env = { ...process.env, ...env };
+    const proc = spawn("/bin/bash", ["-c", command], spawnOpts);
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -493,14 +495,14 @@ function runBashStreaming(args, runId, send) {
 
     proc.stdout.on("data", (chunk) => {
       const text = chunk.toString();
-      stdout += text;
       send({ type: "tool_chunk", runId, stream: "stdout", chunk: text });
+      if (stdout.length < maxBytes) stdout += text.slice(0, maxBytes - stdout.length);
     });
 
     proc.stderr.on("data", (chunk) => {
       const text = chunk.toString();
-      stderr += text;
       send({ type: "tool_chunk", runId, stream: "stderr", chunk: text });
+      if (stderr.length < maxBytes) stderr += text.slice(0, maxBytes - stderr.length);
     });
 
     proc.on("close", (code) => {
@@ -524,6 +526,26 @@ function runBashStreaming(args, runId, send) {
   });
 }
 // =============================
+// Cap tool result before adding to model context (mirrors SSE output caps)
+// =============================
+function capResultForContext(result) {
+  if (typeof result === "string") return result.slice(0, 12000);
+  const r = { ...result };
+  if (typeof r.stdout === "string" && r.stdout.length > 10000)
+    r.stdout = r.stdout.slice(0, 10000) + "\n[truncated]";
+  if (typeof r.stderr === "string" && r.stderr.length > 2000)
+    r.stderr = r.stderr.slice(0, 2000) + "\n[truncated]";
+  if (Array.isArray(r.attempts)) {
+    r.attempts = r.attempts.map((a) => ({
+      ...a,
+      stdout: typeof a.stdout === "string" && a.stdout.length > 10000
+        ? a.stdout.slice(0, 10000) + "\n[truncated]" : a.stdout,
+      stderr: typeof a.stderr === "string" && a.stderr.length > 2000
+        ? a.stderr.slice(0, 2000) + "\n[truncated]" : a.stderr,
+    }));
+  }
+  return JSON.stringify(r);
+}
 // =============================
 // Smart Command Normalization (Minimal)
 // =============================
@@ -637,6 +659,7 @@ try {
     body: JSON.stringify({
       model,
       stream: false,
+      keep_alive: 0,
       messages: currentMessages,
       tools: TOOL_DEFINITIONS,
     }),
@@ -860,7 +883,7 @@ try {
       currentMessages.push({
         role: "tool",
         name,
-        content: typeof result === "string" ? result : JSON.stringify(result),
+        content: capResultForContext(result),
       });
     }
     // Loop back — model sees tool results and decides next step
@@ -1137,7 +1160,7 @@ if (process.env.HORUS_ENABLE_PTY === "1" && nodePty) {
         closePty(id);
       }
     }
-  }, 5 * 60 * 1000).unref();
+  }, 60 * 1000).unref();
 
   // ── Token-bucket rate limiter for write endpoint ─────────────────────────
   // Per session: burst cap 60, refill rate 20 tokens/sec
